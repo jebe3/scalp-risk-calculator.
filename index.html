@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1220">
+<meta name="description" content="Калькулятор объёма позиции для фиксированного риска в USDT-M Futures">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<title>Scalp Risk Calculator</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:#0b1220;color:#f8fafc;min-height:100vh;padding:20px;display:flex;justify-content:center;align-items:flex-start}
+main{width:100%;max-width:440px;background:#111c2e;border:1px solid #263449;border-radius:22px;padding:22px;box-shadow:0 16px 40px #0005}
+h1{font-size:20px;margin:0 0 6px}.sub{color:#94a3b8;font-size:12px;margin-bottom:22px}
+label{display:block;font-size:13px;color:#cbd5e1;margin:15px 0 7px}
+input{width:100%;padding:14px;border:1px solid #3a4b63;border-radius:12px;background:#0b1424;color:#fff;font-size:18px;outline:none}
+input:focus{border-color:#60a5fa}
+.quick{display:flex;gap:8px;margin-top:9px}.quick button{flex:1}
+button{border:1px solid #40516b;background:#1c2b42;color:#e2e8f0;border-radius:11px;padding:11px 12px;font-size:14px;cursor:pointer}
+button.active{background:#2563eb;border-color:#2563eb;color:white}
+.result{margin-top:22px;background:#0b1424;border-radius:16px;padding:17px}
+.caption{font-size:11px;color:#94a3b8;letter-spacing:.06em}
+.big{font-size:30px;font-weight:750;color:#4ade80;margin:5px 0 15px;overflow-wrap:anywhere}
+.line{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid #263449;font-size:14px}
+.line span:first-child{color:#94a3b8}.line strong{text-align:right;overflow-wrap:anywhere}
+.copy{width:100%;margin-top:13px;background:#2563eb;border-color:#2563eb;color:white;font-weight:650}
+.note{font-size:11px;line-height:1.5;color:#94a3b8;margin:16px 2px 0}
+.status{font-size:13px;color:#86efac;min-height:20px;margin-top:10px}
+.install{display:none;width:100%;margin-top:15px;background:#166534;border-color:#166534;color:white;font-weight:650}
+</style>
+</head>
+<body>
+<main>
+  <h1>SCALP RISK CALCULATOR</h1>
+  <div class="sub">BINANCE USDT-M FUTURES · РАСЧЁТ НОМИНАЛА ПОЗИЦИИ</div>
+  <label for="entry">Цена входа (Entry)</label>
+  <input id="entry" type="text" inputmode="decimal" placeholder="Например, 0.31" autocomplete="off">
+  <label for="stop">Цена стопа (Stop Loss)</label>
+  <input id="stop" type="text" inputmode="decimal" placeholder="Например, 0.2977" autocomplete="off">
+  <label for="risk">Желаемый риск ($)</label>
+  <input id="risk" type="text" inputmode="decimal" value="50" autocomplete="off">
+  <div class="quick">
+    <button data-risk="20">$20</button><button data-risk="30">$30</button>
+    <button data-risk="50" class="active">$50</button><button data-risk="100">$100</button>
+  </div>
+  <section class="result" aria-live="polite">
+    <div class="caption">НЕОБХОДИМЫЙ ОБЪЁМ ПОЗИЦИИ</div>
+    <div class="big" id="position">— USDT</div>
+    <div class="line"><span>Количество монет</span><strong id="quantity">—</strong></div>
+    <div class="line"><span>Расстояние до стопа</span><strong id="distance">—</strong></div>
+    <div class="line"><span>Плановый убыток</span><strong id="loss">—</strong></div>
+    <button class="copy" id="copy" type="button">Копировать объём</button>
+    <div class="status" id="status"></div>
+  </section>
+  <button class="install" id="install" type="button">Установить приложение</button>
+  <p class="note">Расчёт для линейного USDT-контракта. Комиссии, проскальзывание и funding не включены. Фактический убыток может отличаться. Объём — номинал позиции, не маржа. Проверь шаг количества и доступную маржу на бирже.</p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const parse = value => {
+  const normalized = value.trim().replace(/\s/g, '').replace(',', '.');
+  if (!normalized || !/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(normalized)) return NaN;
+  return Number(normalized);
+};
+const fmt = (n, max=8) => n.toLocaleString('en-US',{maximumFractionDigits:max});
+function calculate(){
+  const entry=parse($('entry').value), stop=parse($('stop').value), risk=parse($('risk').value);
+  const valid=Number.isFinite(entry)&&Number.isFinite(stop)&&Number.isFinite(risk)&&entry>0&&stop>0&&entry!==stop&&risk>0;
+  if(!valid){
+    $('position').textContent='— USDT';$('quantity').textContent='—';
+    $('distance').textContent='—';$('loss').textContent='—';
+    $('copy').dataset.value='';return;
+  }
+  const delta=Math.abs(entry-stop), qty=risk/delta, notional=qty*entry;
+  $('position').textContent=fmt(notional,2)+' USDT';
+  $('quantity').textContent=fmt(qty,8);
+  $('distance').textContent=fmt(delta/entry*100,4)+'%';
+  $('loss').textContent='$'+fmt(risk,2);
+  $('copy').dataset.value=notional.toFixed(2);
+}
+['entry','stop','risk'].forEach(id=>$(id).addEventListener('input',calculate));
+document.querySelectorAll('[data-risk]').forEach(btn=>btn.addEventListener('click',()=>{
+  $('risk').value=btn.dataset.risk;
+  document.querySelectorAll('[data-risk]').forEach(b=>b.classList.toggle('active',b===btn));
+  calculate();
+}));
+$('copy').addEventListener('click',async()=>{
+  const value=$('copy').dataset.value;
+  if(!value){$('status').textContent='Сначала введи корректные цены.';return;}
+  try{await navigator.clipboard.writeText(value);$('status').textContent='Объём скопирован: '+value+' USDT';}
+  catch(e){$('status').textContent='Не удалось скопировать. Выдели объём вручную.';}
+});
+let deferredPrompt;
+window.addEventListener('beforeinstallprompt',e=>{
+  e.preventDefault();deferredPrompt=e;$('install').style.display='block';
+});
+$('install').addEventListener('click',async()=>{
+  if(!deferredPrompt)return;
+  deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;
+  $('install').style.display='none';
+});
+if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));}
+calculate();
+</script>
+</body>
+</html>
